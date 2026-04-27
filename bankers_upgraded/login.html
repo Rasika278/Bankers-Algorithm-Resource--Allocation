@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Sign In — Banker's Algorithm</title>
+  <link rel="stylesheet" href="style.css"/>
+  <!-- Bootstrap Icons CDN (lightweight icon font) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"/>
+</head>
+<body>
+
+<!-- Background body already has the grid texture from CSS -->
+
+<div class="auth-page">
+
+  <!-- Logo / Branding -->
+  <div class="auth-logo">
+    <div class="logo-mark">⚙️</div>
+    <h1>Banker's <span>Algorithm</span></h1>
+    <p>Deadlock Avoidance Simulator</p>
+  </div>
+
+  <!-- Login Card -->
+  <div class="auth-card">
+    <h2>Welcome back</h2>
+    <p class="auth-subtitle">Sign in to continue to the simulator</p>
+
+    <!-- Error Alert -->
+    <div class="alert alert-error" id="loginError">
+      <i class="bi bi-exclamation-circle-fill"></i>
+      <span id="loginErrorMsg">Invalid username or password.</span>
+    </div>
+
+    <!-- Form -->
+    <div class="form-group">
+      <label for="loginUsername"><i class="bi bi-person"></i> &nbsp;Username</label>
+      <div class="input-wrapper">
+        <i class="bi bi-person input-icon"></i>
+        <input type="text" id="loginUsername" placeholder="Enter your username" autocomplete="username"/>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label for="loginPassword"><i class="bi bi-lock"></i> &nbsp;Password</label>
+      <div class="input-wrapper">
+        <i class="bi bi-lock input-icon"></i>
+        <input type="password" id="loginPassword" placeholder="Enter your password" autocomplete="current-password"/>
+      </div>
+    </div>
+
+    <div style="margin-top:8px;">
+      <button class="btn btn-primary btn-full btn-lg" onclick="handleLogin()">
+        <i class="bi bi-box-arrow-in-right"></i>
+        Sign In
+      </button>
+    </div>
+
+    <div class="auth-divider"><span>OR</span></div>
+
+    <p class="auth-footer-link">
+      Don't have an account? <a href="signup.html">Create one →</a>
+    </p>
+  </div>
+
+  <!-- Footer note -->
+  <p style="margin-top:24px; font-size:12px; color:var(--text-muted); font-family:var(--font-mono);">
+    No backend • localStorage only • Open-source
+  </p>
+
+</div>
+
+<script>
+  // ── Redirect if already logged in ──
+  (function() {
+    if (localStorage.getItem('ba_session')) {
+      window.location.replace('index.html');
+    }
+  })();
+
+  // ── Handle Login ──
+  function handleLogin() {
+    const username = document.getElementById('loginUsername').value.trim();
+    const password = document.getElementById('loginPassword').value;
+    const errorEl  = document.getElementById('loginError');
+    const errorMsg = document.getElementById('loginErrorMsg');
+
+    // Clear previous error
+    errorEl.classList.remove('show');
+
+    // Basic validation
+    if (!username || !password) {
+      errorMsg.textContent = 'Please enter both username and password.';
+      errorEl.classList.add('show');
+      return;
+    }
+
+    // Get users from localStorage
+    const users = JSON.parse(localStorage.getItem('ba_users') || '{}');
+
+    if (!users[username]) {
+      errorMsg.textContent = 'Username not found. Please sign up first.';
+      errorEl.classList.add('show');
+      return;
+    }
+
+    if (users[username].password !== btoa(password)) {
+      errorMsg.textContent = 'Incorrect password. Please try again.';
+      errorEl.classList.add('show');
+      return;
+    }
+
+    // ── Success: create session ──
+    const session = {
+      username: username,
+      loginTime: new Date().toISOString()
+    };
+    localStorage.setItem('ba_session', JSON.stringify(session));
+    window.location.replace('index.html');
+  }
+
+  // Allow Enter key to submit
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') handleLogin();
+  });
+</script>
+
+</body>
+</html>

@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Sign Up — Banker's Algorithm</title>
+  <link rel="stylesheet" href="style.css"/>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"/>
+</head>
+<body>
+
+<div class="auth-page">
+
+  <!-- Logo -->
+  <div class="auth-logo">
+    <div class="logo-mark">⚙️</div>
+    <h1>Banker's <span>Algorithm</span></h1>
+    <p>Deadlock Avoidance Simulator</p>
+  </div>
+
+  <!-- Signup Card -->
+  <div class="auth-card">
+    <h2>Create account</h2>
+    <p class="auth-subtitle">Set up your account to access the simulator</p>
+
+    <!-- Error / Success Alerts -->
+    <div class="alert alert-error" id="signupError">
+      <i class="bi bi-exclamation-circle-fill"></i>
+      <span id="signupErrorMsg">Something went wrong.</span>
+    </div>
+    <div class="alert alert-success" id="signupSuccess">
+      <i class="bi bi-check-circle-fill"></i>
+      <span>Account created! Redirecting to login…</span>
+    </div>
+
+    <!-- Form -->
+    <div class="form-group">
+      <label for="signupUsername">Username</label>
+      <div class="input-wrapper">
+        <i class="bi bi-person input-icon"></i>
+        <input type="text" id="signupUsername" placeholder="Choose a username" autocomplete="off"/>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label for="signupPassword">Password</label>
+      <div class="input-wrapper">
+        <i class="bi bi-lock input-icon"></i>
+        <input type="password" id="signupPassword" placeholder="Min. 6 characters" autocomplete="new-password"
+               oninput="checkStrength(this.value)"/>
+      </div>
+      <!-- Strength bar -->
+      <div style="margin-top:6px; display:flex; gap:4px;" id="strengthBars">
+        <div style="height:3px;flex:1;border-radius:2px;background:var(--border);" id="bar1"></div>
+        <div style="height:3px;flex:1;border-radius:2px;background:var(--border);" id="bar2"></div>
+        <div style="height:3px;flex:1;border-radius:2px;background:var(--border);" id="bar3"></div>
+        <div style="height:3px;flex:1;border-radius:2px;background:var(--border);" id="bar4"></div>
+      </div>
+      <p class="password-hint" id="strengthLabel">Enter a password to check strength</p>
+    </div>
+
+    <div class="form-group">
+      <label for="signupConfirm">Confirm Password</label>
+      <div class="input-wrapper">
+        <i class="bi bi-shield-lock input-icon"></i>
+        <input type="password" id="signupConfirm" placeholder="Repeat password" autocomplete="new-password"/>
+      </div>
+    </div>
+
+    <div style="margin-top:8px;">
+      <button class="btn btn-primary btn-full btn-lg" onclick="handleSignup()">
+        <i class="bi bi-person-plus-fill"></i>
+        Create Account
+      </button>
+    </div>
+
+    <div class="auth-divider"><span>OR</span></div>
+
+    <p class="auth-footer-link">
+      Already have an account? <a href="login.html">Sign in →</a>
+    </p>
+  </div>
+
+  <p style="margin-top:24px; font-size:12px; color:var(--text-muted); font-family:var(--font-mono);">
+    Passwords are stored locally in your browser only
+  </p>
+
+</div>
+
+<script>
+  // ── Redirect if already logged in ──
+  (function() {
+    if (localStorage.getItem('ba_session')) {
+      window.location.replace('index.html');
+    }
+  })();
+
+  // ── Password Strength Checker ──
+  function checkStrength(password) {
+    const bars = ['bar1','bar2','bar3','bar4'];
+    const label = document.getElementById('strengthLabel');
+    let score = 0;
+    if (password.length >= 6)  score++;
+    if (password.length >= 10) score++;
+    if (/[A-Z]/.test(password) && /[a-z]/.test(password)) score++;
+    if (/[0-9!@#$%^&*]/.test(password)) score++;
+
+    const colors = ['#ff4d6d','#ffa540','#f5cb42','#00e676'];
+    const labels = ['Weak','Fair','Good','Strong'];
+
+    bars.forEach((id, i) => {
+      document.getElementById(id).style.background =
+        i < score ? colors[score - 1] : 'var(--border)';
+    });
+
+    if (password.length === 0) {
+      label.textContent = 'Enter a password to check strength';
+      label.style.color = 'var(--text-muted)';
+    } else {
+      label.textContent = labels[score - 1] || 'Too short';
+      label.style.color = colors[score - 1] || '#ff4d6d';
+    }
+  }
+
+  // ── Handle Signup ──
+  function handleSignup() {
+    const username  = document.getElementById('signupUsername').value.trim();
+    const password  = document.getElementById('signupPassword').value;
+    const confirm   = document.getElementById('signupConfirm').value;
+    const errorEl   = document.getElementById('signupError');
+    const errorMsg  = document.getElementById('signupErrorMsg');
+    const successEl = document.getElementById('signupSuccess');
+
+    // Reset
+    errorEl.classList.remove('show');
+    successEl.classList.remove('show');
+
+    // Validation
+    if (!username) {
+      errorMsg.textContent = 'Please enter a username.';
+      errorEl.classList.add('show');
+      return;
+    }
+    if (username.length < 3) {
+      errorMsg.textContent = 'Username must be at least 3 characters.';
+      errorEl.classList.add('show');
+      return;
+    }
+    if (!password || password.length < 6) {
+      errorMsg.textContent = 'Password must be at least 6 characters.';
+      errorEl.classList.add('show');
+      return;
+    }
+    if (password !== confirm) {
+      errorMsg.textContent = 'Passwords do not match.';
+      errorEl.classList.add('show');
+      return;
+    }
+
+    // Check duplicates
+    const users = JSON.parse(localStorage.getItem('ba_users') || '{}');
+    if (users[username]) {
+      errorMsg.textContent = 'Username already taken. Try a different one.';
+      errorEl.classList.add('show');
+      return;
+    }
+
+    // ── Save new user ──
+    users[username] = {
+      password: btoa(password),
+      created: new Date().toISOString()
+    };
+    localStorage.setItem('ba_users', JSON.stringify(users));
+
+    // Show success then redirect
+    successEl.classList.add('show');
+    setTimeout(() => window.location.replace('login.html'), 1600);
+  }
+
+  // Enter key
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') handleSignup();
+  });
+</script>
+
+</body>
+</html>

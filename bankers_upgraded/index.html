@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Banker's Algorithm Simulator</title>
+  <link rel="stylesheet" href="style.css"/>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"/>
+</head>
+<body>
+
+<!-- ════════════════════════════════════════
+     SESSION GUARD
+     ════════════════════════════════════════ -->
+<script>
+  (function() {
+    if (!localStorage.getItem('ba_session')) window.location.replace('login.html');
+  })();
+</script>
+
+<!-- ════════════════════════ HEADER ════════════════════════ -->
+<header class="app-header">
+  <a class="header-brand" href="#">
+    <div class="brand-icon">&#9881;&#65039;</div>
+    <span class="brand-name">Banker's <span>Algorithm</span></span>
+  </a>
+  <div class="header-actions">
+    <div class="user-badge">
+      <div class="avatar" id="userInitial">?</div>
+      <span id="userName">User</span>
+    </div>
+    <button class="btn btn-ghost btn-sm" onclick="showHistory()" title="View Run History">
+      <i class="bi bi-clock-history"></i>
+    </button>
+    <button class="btn btn-ghost btn-sm" onclick="toggleDarkMode()" id="themeBtn" title="Toggle Theme">
+      <i class="bi bi-moon-stars"></i>
+    </button>
+    <button class="btn btn-danger" onclick="logout()">
+      <i class="bi bi-box-arrow-right"></i>
+      Logout
+    </button>
+  </div>
+</header>
+
+<!-- ════════════════════════ TOAST ════════════════════════ -->
+<div id="toast" class="toast"></div>
+
+<!-- ════════════════════════ HISTORY MODAL ════════════════════════ -->
+<div class="modal-overlay" id="historyModal" onclick="closeHistoryOverlay(event)">
+  <div class="modal-box">
+    <div class="modal-header">
+      <span><i class="bi bi-clock-history"></i>&nbsp; Run History</span>
+      <button class="btn btn-ghost btn-sm" onclick="closeHistoryDirect()"><i class="bi bi-x-lg"></i></button>
+    </div>
+    <div class="modal-body" id="historyList">
+      <p class="empty-msg">No runs yet. Hit <strong>Run Algorithm</strong> to start.</p>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-danger btn-sm" onclick="clearHistory()">
+        <i class="bi bi-trash3"></i> Clear History
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════ CONFIRM RESET MODAL ════════════════════════ -->
+<div class="modal-overlay" id="confirmModal" onclick="closeConfirmOverlay(event)">
+  <div class="modal-box modal-sm">
+    <div class="modal-header">
+      <span><i class="bi bi-exclamation-triangle"></i>&nbsp; Confirm Reset</span>
+    </div>
+    <div class="modal-body">
+      <p style="color:var(--text-secondary);font-size:14px;">
+        This will clear <strong>all input fields</strong> and the result. Continue?
+      </p>
+    </div>
+    <div class="modal-footer" style="justify-content:flex-end;gap:10px;">
+      <button class="btn btn-ghost btn-sm" onclick="closeConfirmDirect()">Cancel</button>
+      <button class="btn btn-danger btn-sm" onclick="doReset()">
+        <i class="bi bi-arrow-counterclockwise"></i> Yes, Reset
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════ MAIN ════════════════════════ -->
+<main class="app-main">
+
+  <!-- Title Bar + Stats -->
+  <div class="title-bar">
+    <div class="page-title">
+      <h2>Deadlock <span>Avoidance</span> Simulator</h2>
+      <p>Banker's Algorithm &mdash; Safety Check &amp; Resource-Request Algorithm &nbsp;·&nbsp; <kbd>Ctrl+Enter</kbd> to run</p>
+    </div>
+    <div class="stats-bar">
+      <div class="stat-pill" title="Total algorithm runs this session">
+        <i class="bi bi-play-circle"></i>
+        <span id="statRuns">0</span> runs
+      </div>
+      <div class="stat-pill safe-pill" title="Safe state count">
+        <i class="bi bi-shield-check"></i>
+        <span id="statSafe">0</span> safe
+      </div>
+      <div class="stat-pill danger-pill" title="Unsafe state count">
+        <i class="bi bi-shield-exclamation"></i>
+        <span id="statUnsafe">0</span> unsafe
+      </div>
+    </div>
+  </div>
+
+  <!-- Result Banner -->
+  <div class="result-banner" id="resultBanner">
+    <div class="result-inner">
+      <i class="bi result-big-icon" id="resultIcon"></i>
+      <div>
+        <div id="resultText" style="font-size:15px;font-weight:700;"></div>
+        <div id="resultSeqText" style="font-size:12px;margin-top:3px;opacity:0.8;font-family:var(--font-mono);"></div>
+      </div>
+    </div>
+    <button class="btn-close-banner" onclick="hideBanner()" title="Dismiss">
+      <i class="bi bi-x"></i>
+    </button>
+  </div>
+
+  <!-- ── ROW 1: Totals + Available + Quick Reference ── -->
+  <div class="grid-3-auto" style="margin-bottom:16px;">
+
+    <!-- Total Instances -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-icon"><i class="bi bi-database"></i></div>
+        <h4>Total Resource Instances</h4>
+      </div>
+      <div class="card-body">
+        <div class="resource-row">
+          <label>Resource A</label>
+          <input type="text" id="resourceA" placeholder="0" oninput="liveAvailable()"/>
+        </div>
+        <div class="resource-row">
+          <label>Resource B</label>
+          <input type="text" id="resourceB" placeholder="0" oninput="liveAvailable()"/>
+        </div>
+        <div class="resource-row">
+          <label>Resource C</label>
+          <input type="text" id="resourceC" placeholder="0" oninput="liveAvailable()"/>
+        </div>
+      </div>
+    </div>
+
+    <!-- Available -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-icon"><i class="bi bi-boxes"></i></div>
+        <h4>Available Resources</h4>
+      </div>
+      <div class="card-body">
+        <div class="resource-row">
+          <label>Available A</label>
+          <input type="text" id="av11" placeholder="auto" readonly/>
+        </div>
+        <div class="resource-row">
+          <label>Available B</label>
+          <input type="text" id="av12" placeholder="auto" readonly/>
+        </div>
+        <div class="resource-row">
+          <label>Available C</label>
+          <input type="text" id="av13" placeholder="auto" readonly/>
+        </div>
+        <p class="hint-text"><i class="bi bi-info-circle"></i>&nbsp; Auto-computed: Total &minus; &Sigma; Allocation</p>
+      </div>
+    </div>
+
+    <!-- Quick Reference -->
+    <div class="card info-card">
+      <div class="card-header">
+        <div class="card-icon"><i class="bi bi-lightbulb"></i></div>
+        <h4>Quick Reference</h4>
+      </div>
+      <div class="card-body">
+        <div class="ref-item"><span class="ref-badge">Need</span><span>= Maximum &minus; Allocation</span></div>
+        <div class="ref-item"><span class="ref-badge">Safe</span><span>All processes can finish</span></div>
+        <div class="ref-item"><span class="ref-badge">Unsafe</span><span>Deadlock may occur</span></div>
+        <div class="ref-item"><span class="ref-badge">5 P</span><span>Processes: P1 &ndash; P5</span></div>
+        <div class="ref-item"><span class="ref-badge">3 R</span><span>Resources: A, B, C</span></div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ── ROW 2: Allocation + Maximum + Need ── -->
+  <div class="grid-3" style="margin-bottom:16px;">
+
+    <!-- Allocation -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-icon"><i class="bi bi-distribute-horizontal"></i></div>
+        <h4>Allocation</h4>
+      </div>
+      <div class="card-body">
+        <table class="matrix-table">
+          <thead><tr><th></th><th>A</th><th>B</th><th>C</th></tr></thead>
+          <tbody>
+            <tr><td>P1</td>
+              <td><input type="text" id="a11" oninput="liveNeed(1);liveAvailable()"/></td>
+              <td><input type="text" id="a12" oninput="liveNeed(1);liveAvailable()"/></td>
+              <td><input type="text" id="a13" oninput="liveNeed(1);liveAvailable()"/></td></tr>
+            <tr><td>P2</td>
+              <td><input type="text" id="a21" oninput="liveNeed(2);liveAvailable()"/></td>
+              <td><input type="text" id="a22" oninput="liveNeed(2);liveAvailable()"/></td>
+              <td><input type="text" id="a23" oninput="liveNeed(2);liveAvailable()"/></td></tr>
+            <tr><td>P3</td>
+              <td><input type="text" id="a31" oninput="liveNeed(3);liveAvailable()"/></td>
+              <td><input type="text" id="a32" oninput="liveNeed(3);liveAvailable()"/></td>
+              <td><input type="text" id="a33" oninput="liveNeed(3);liveAvailable()"/></td></tr>
+            <tr><td>P4</td>
+              <td><input type="text" id="a41" oninput="liveNeed(4);liveAvailable()"/></td>
+              <td><input type="text" id="a42" oninput="liveNeed(4);liveAvailable()"/></td>
+              <td><input type="text" id="a43" oninput="liveNeed(4);liveAvailable()"/></td></tr>
+            <tr><td>P5</td>
+              <td><input type="text" id="a51" oninput="liveNeed(5);liveAvailable()"/></td>
+              <td><input type="text" id="a52" oninput="liveNeed(5);liveAvailable()"/></td>
+              <td><input type="text" id="a53" oninput="liveNeed(5);liveAvailable()"/></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Maximum -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-icon"><i class="bi bi-bar-chart-steps"></i></div>
+        <h4>Maximum</h4>
+      </div>
+      <div class="card-body">
+        <table class="matrix-table">
+          <thead><tr><th></th><th>A</th><th>B</th><th>C</th></tr></thead>
+          <tbody>
+            <tr><td>P1</td>
+              <td><input type="text" id="m11" oninput="liveNeed(1)"/></td>
+              <td><input type="text" id="m12" oninput="liveNeed(1)"/></td>
+              <td><input type="text" id="m13" oninput="liveNeed(1)"/></td></tr>
+            <tr><td>P2</td>
+              <td><input type="text" id="m21" oninput="liveNeed(2)"/></td>
+              <td><input type="text" id="m22" oninput="liveNeed(2)"/></td>
+              <td><input type="text" id="m23" oninput="liveNeed(2)"/></td></tr>
+            <tr><td>P3</td>
+              <td><input type="text" id="m31" oninput="liveNeed(3)"/></td>
+              <td><input type="text" id="m32" oninput="liveNeed(3)"/></td>
+              <td><input type="text" id="m33" oninput="liveNeed(3)"/></td></tr>
+            <tr><td>P4</td>
+              <td><input type="text" id="m41" oninput="liveNeed(4)"/></td>
+              <td><input type="text" id="m42" oninput="liveNeed(4)"/></td>
+              <td><input type="text" id="m43" oninput="liveNeed(4)"/></td></tr>
+            <tr><td>P5</td>
+              <td><input type="text" id="m51" oninput="liveNeed(5)"/></td>
+              <td><input type="text" id="m52" oninput="liveNeed(5)"/></td>
+              <td><input type="text" id="m53" oninput="liveNeed(5)"/></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Need (live) -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-icon"><i class="bi bi-diagram-3"></i></div>
+        <h4>Need &nbsp;<span class="live-tag">LIVE</span></h4>
+      </div>
+      <div class="card-body">
+        <table class="matrix-table">
+          <thead><tr><th></th><th>A</th><th>B</th><th>C</th></tr></thead>
+          <tbody>
+            <tr><td>P1</td><td><input type="text" id="n11" readonly/></td><td><input type="text" id="n12" readonly/></td><td><input type="text" id="n13" readonly/></td></tr>
+            <tr><td>P2</td><td><input type="text" id="n21" readonly/></td><td><input type="text" id="n22" readonly/></td><td><input type="text" id="n23" readonly/></td></tr>
+            <tr><td>P3</td><td><input type="text" id="n31" readonly/></td><td><input type="text" id="n32" readonly/></td><td><input type="text" id="n33" readonly/></td></tr>
+            <tr><td>P4</td><td><input type="text" id="n41" readonly/></td><td><input type="text" id="n42" readonly/></td><td><input type="text" id="n43" readonly/></td></tr>
+            <tr><td>P5</td><td><input type="text" id="n51" readonly/></td><td><input type="text" id="n52" readonly/></td><td><input type="text" id="n53" readonly/></td></tr>
+          </tbody>
+        </table>
+        <p class="hint-text"><i class="bi bi-info-circle"></i>&nbsp; Updates instantly as you type</p>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ── ROW 3: Action Buttons ── -->
+  <div class="action-row">
+    <button class="btn btn-outline" onclick="example()" title="Load textbook example data">
+      <i class="bi bi-clipboard-data"></i>
+      Load Example
+    </button>
+    <button class="btn btn-success btn-lg" onclick="runSafetyCheckUI()" title="Run Banker's Safety Algorithm (Ctrl+Enter)">
+      <i class="bi bi-play-circle-fill"></i>
+      Run Algorithm
+    </button>
+    <button class="btn btn-ghost" onclick="askReset()" title="Clear all input fields">
+      <i class="bi bi-arrow-counterclockwise"></i>
+      Reset
+    </button>
+    <button class="btn btn-outline" onclick="saveSnapshot()" title="Save current state to browser">
+      <i class="bi bi-floppy"></i>
+      Save State
+    </button>
+    <button class="btn btn-ghost" onclick="loadSnapshot()" title="Load last saved state" id="loadBtn" disabled>
+      <i class="bi bi-upload"></i>
+      Load State
+    </button>
+    <button class="btn btn-outline" onclick="requestResources()" style="margin-left:auto;" title="Resource-Request Algorithm">
+      <i class="bi bi-send"></i>
+      Request Resources
+    </button>
+  </div>
+
+  <!-- ── ROW 4: Sequence + Utilization ── -->
+  <div class="grid-2" style="margin-top:20px;gap:16px;">
+
+    <!-- Safe Sequence -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-icon"><i class="bi bi-list-ol"></i></div>
+        <h4>Safe Process Sequence</h4>
+      </div>
+      <div class="card-body">
+        <div class="sequence-boxes">
+          <input type="text" id="p1" maxlength="2" readonly placeholder="&mdash;"/>
+          <i class="bi bi-arrow-right seq-arrow"></i>
+          <input type="text" id="p2" maxlength="2" readonly placeholder="&mdash;"/>
+          <i class="bi bi-arrow-right seq-arrow"></i>
+          <input type="text" id="p3" maxlength="2" readonly placeholder="&mdash;"/>
+          <i class="bi bi-arrow-right seq-arrow"></i>
+          <input type="text" id="p4" maxlength="2" readonly placeholder="&mdash;"/>
+          <i class="bi bi-arrow-right seq-arrow"></i>
+          <input type="text" id="p5" maxlength="2" readonly placeholder="&mdash;"/>
+        </div>
+        <p class="hint-text" style="margin-top:10px;">Populated after running the Safety Algorithm</p>
+      </div>
+    </div>
+
+    <!-- Resource Utilization Bars -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-icon"><i class="bi bi-bar-chart-fill"></i></div>
+        <h4>Resource Utilization</h4>
+      </div>
+      <div class="card-body">
+        <div class="util-bars">
+          <div class="util-row">
+            <span class="util-label">A</span>
+            <div class="util-track"><div class="util-fill" id="utilA" style="width:0%"></div></div>
+            <span class="util-pct" id="pctA">—</span>
+          </div>
+          <div class="util-row">
+            <span class="util-label">B</span>
+            <div class="util-track"><div class="util-fill" id="utilB" style="width:0%"></div></div>
+            <span class="util-pct" id="pctB">—</span>
+          </div>
+          <div class="util-row">
+            <span class="util-label">C</span>
+            <div class="util-track"><div class="util-fill" id="utilC" style="width:0%"></div></div>
+            <span class="util-pct" id="pctC">—</span>
+          </div>
+        </div>
+        <p class="hint-text" style="margin-top:10px;">Allocated &divide; Total instances per resource</p>
+      </div>
+    </div>
+
+  </div>
+
+</main>
+
+<!-- ════════════════════════ FOOTER ════════════════════════ -->
+<footer class="app-footer">
+  Banker's Algorithm Simulator &nbsp;&middot;&nbsp;
+  Made with <span>&#9829;</span> by <span>Bhavy_Zala</span> &nbsp;&middot;&nbsp;
+  OS Concepts &mdash; Deadlock Avoidance
+</footer>
+
+<!-- ════════════════════════ SCRIPTS ════════════════════════ -->
+
+<!-- ORIGINAL script.js — COMPLETELY UNCHANGED (MD5 verified) -->
+<script src="script.js"></script>
+
+<!-- UI layer — wraps around algorithm, never modifies its logic -->
+<script>
+// ────────────────────────────────────────
+//  SESSION & USER DISPLAY
+// ────────────────────────────────────────
+(function() {
+  const raw = localStorage.getItem('ba_session');
+  if (!raw) return;
+  try {
+    var s = JSON.parse(raw);
+    var name = s.username || 'User';
+    document.getElementById('userName').textContent = name;
+    document.getElementById('userInitial').textContent = name.charAt(0).toUpperCase();
+  } catch(e) {}
+  if (localStorage.getItem('ba_snapshot')) {
+    document.getElementById('loadBtn').disabled = false;
+  }
+})();
+
+function logout() {
+  localStorage.removeItem('ba_session');
+  window.location.replace('login.html');
+}
+
+// ────────────────────────────────────────
+//  TOAST
+// ────────────────────────────────────────
+function showToast(msg, type) {
+  type = type || 'info';
+  var t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast toast-' + type + ' show';
+  clearTimeout(t._timer);
+  t._timer = setTimeout(function(){ t.className = 'toast'; }, 2800);
+}
+
+// ────────────────────────────────────────
+//  LIVE NEED (updates as user types)
+// ────────────────────────────────────────
+function liveNeed(p) {
+  for (var r = 1; r <= 3; r++) {
+    var m = +(document.getElementById('m' + p + r).value) || 0;
+    var a = +(document.getElementById('a' + p + r).value) || 0;
+    var nEl = document.getElementById('n' + p + r);
+    var diff = m - a;
+    nEl.value = (diff >= 0) ? diff : '';
+    nEl.style.color = (diff < 0) ? 'var(--danger)' : '';
+  }
+  liveUtil();
+}
+
+// ────────────────────────────────────────
+//  LIVE AVAILABLE (updates as user types)
+// ────────────────────────────────────────
+function liveAvailable() {
+  var totals = [
+    +(document.getElementById('resourceA').value) || 0,
+    +(document.getElementById('resourceB').value) || 0,
+    +(document.getElementById('resourceC').value) || 0
+  ];
+  var used = [0, 0, 0];
+  for (var p = 1; p <= 5; p++) {
+    for (var r = 0; r < 3; r++) {
+      used[r] += +(document.getElementById('a' + p + (r+1)).value) || 0;
+    }
+  }
+  var avIds = ['av11','av12','av13'];
+  for (var i = 0; i < 3; i++) {
+    var val = totals[i] - used[i];
+    document.getElementById(avIds[i]).value = (totals[i] > 0) ? val : '';
+  }
+  liveUtil();
+}
+
+// ────────────────────────────────────────
+//  RESOURCE UTILIZATION BARS
+// ────────────────────────────────────────
+function liveUtil() {
+  var rNames  = ['A','B','C'];
+  var totIds  = ['resourceA','resourceB','resourceC'];
+  for (var i = 0; i < 3; i++) {
+    var total = +(document.getElementById(totIds[i]).value) || 0;
+    var used  = 0;
+    for (var p = 1; p <= 5; p++) {
+      used += +(document.getElementById('a' + p + (i+1)).value) || 0;
+    }
+    var pct = total > 0 ? Math.min(Math.round(used / total * 100), 100) : 0;
+    var fillEl = document.getElementById('util' + rNames[i]);
+    fillEl.style.width = pct + '%';
+    fillEl.style.background =
+      pct > 90 ? 'var(--danger)' : pct > 70 ? '#ffa540' : 'var(--accent)';
+    document.getElementById('pct' + rNames[i]).textContent = total > 0 ? pct + '%' : '—';
+  }
+}
+
+// ────────────────────────────────────────
+//  RUN ALGORITHM — UI WRAPPER
+//
+//  THE RESET BUG WAS HERE:
+//  Previously, the code did:
+//    const _origReset = reset;      ← captured before re-declaration
+//    function reset() { _origReset(); ... }  ← function hoisting made
+//  _origReset point to the NEW function → infinite loop.
+//
+//  FIX: We never redeclare reset(). The Reset button now calls
+//  askReset() → doReset(), which calls window.reset() (the original
+//  from script.js) plus our UI cleanup separately. No conflict.
+// ────────────────────────────────────────
+function runSafetyCheckUI() {
+  // ← Calls the ORIGINAL runSafetyCheck from script.js unchanged
+  window.runSafetyCheck();
+
+  var p1val  = document.getElementById('p1').value;
+  var isSafe = !!(p1val && p1val.trim() !== '');
+
+  var banner = document.getElementById('resultBanner');
+  var iconEl = document.getElementById('resultIcon');
+  var textEl = document.getElementById('resultText');
+  var seqEl  = document.getElementById('resultSeqText');
+
+  if (isSafe) {
+    var parts = ['p1','p2','p3','p4','p5']
+      .map(function(id){ return document.getElementById(id).value; })
+      .filter(Boolean);
+    seqEl.textContent = 'Safe Sequence: ' + parts.join(' \u2192 ');
+  } else {
+    seqEl.textContent = 'No safe execution order could be found.';
+  }
+
+  banner.className = 'result-banner ' + (isSafe ? 'safe' : 'unsafe');
+  iconEl.className = 'bi ' + (isSafe ? 'bi-shield-check' : 'bi-shield-exclamation');
+  textEl.textContent = isSafe
+    ? '\u2713 System is in a SAFE state \u2014 deadlock will not occur.'
+    : '\u2717 System is in an UNSAFE state \u2014 potential deadlock detected!';
+  banner.style.display = 'flex';
+
+  updateStats(isSafe);
+  logRun(isSafe);
+  showToast(isSafe ? '\u2713 Safe state confirmed!' : '\u2717 Unsafe state detected!', isSafe ? 'success' : 'error');
+}
+
+function hideBanner() {
+  document.getElementById('resultBanner').style.display = 'none';
+}
+
+// ────────────────────────────────────────
+//  RESET — FIXED (no override of script.js reset)
+// ────────────────────────────────────────
+function askReset() {
+  document.getElementById('confirmModal').classList.add('open');
+}
+function closeConfirmOverlay(e) {
+  if (e.target === document.getElementById('confirmModal'))
+    document.getElementById('confirmModal').classList.remove('open');
+}
+function closeConfirmDirect() {
+  document.getElementById('confirmModal').classList.remove('open');
+}
+
+function doReset() {
+  // Call the ORIGINAL reset() from script.js — clears all matrix & sequence fields
+  window.reset();
+
+  // UI-only cleanup (separate, no hoisting conflict)
+  document.getElementById('resultBanner').style.display = 'none';
+  document.getElementById('confirmModal').classList.remove('open');
+
+  // Re-sync live panels to cleared state
+  for (var p = 1; p <= 5; p++) liveNeed(p);
+  liveAvailable();
+
+  showToast('All fields cleared.', 'info');
+}
+
+// ────────────────────────────────────────
+//  STATS COUNTER
+// ────────────────────────────────────────
+var _stats = { runs: 0, safe: 0, unsafe: 0 };
+
+function updateStats(isSafe) {
+  _stats.runs++;
+  if (isSafe) _stats.safe++; else _stats.unsafe++;
+  document.getElementById('statRuns').textContent   = _stats.runs;
+  document.getElementById('statSafe').textContent   = _stats.safe;
+  document.getElementById('statUnsafe').textContent = _stats.unsafe;
+}
+
+// ────────────────────────────────────────
+//  RUN HISTORY LOG
+// ────────────────────────────────────────
+var _history = [];
+
+function logRun(isSafe) {
+  var seq = ['p1','p2','p3','p4','p5']
+    .map(function(id){ return document.getElementById(id).value; })
+    .filter(Boolean).join(' \u2192 ');
+  var avail = [
+    document.getElementById('av11').value || '?',
+    document.getElementById('av12').value || '?',
+    document.getElementById('av13').value || '?'
+  ].join(', ');
+
+  _history.unshift({ time: new Date().toLocaleTimeString(), safe: isSafe, seq: seq || '\u2014', avail: avail });
+  if (_history.length > 20) _history.pop();
+}
+
+function showHistory() {
+  var list = document.getElementById('historyList');
+  if (_history.length === 0) {
+    list.innerHTML = '<p class="empty-msg">No runs yet. Hit <strong>Run Algorithm</strong> to start.</p>';
+  } else {
+    list.innerHTML = _history.map(function(h) {
+      return '<div class="history-item ' + (h.safe ? 'h-safe' : 'h-unsafe') + '">' +
+        '<div class="h-left">' +
+          '<span class="h-badge">' + (h.safe ? '\u2713 SAFE' : '\u2717 UNSAFE') + '</span>' +
+          '<span class="h-seq">' + h.seq + '</span>' +
+        '</div>' +
+        '<div class="h-right">' +
+          '<span class="h-avail">Avail: ' + h.avail + '</span>' +
+          '<span class="h-time">' + h.time + '</span>' +
+        '</div>' +
+        '</div>';
+    }).join('');
+  }
+  document.getElementById('historyModal').classList.add('open');
+}
+
+function closeHistoryOverlay(e) {
+  if (e.target === document.getElementById('historyModal'))
+    document.getElementById('historyModal').classList.remove('open');
+}
+function closeHistoryDirect() {
+  document.getElementById('historyModal').classList.remove('open');
+}
+function clearHistory() {
+  _history = [];
+  _stats = { runs: 0, safe: 0, unsafe: 0 };
+  document.getElementById('statRuns').textContent   = 0;
+  document.getElementById('statSafe').textContent   = 0;
+  document.getElementById('statUnsafe').textContent = 0;
+  document.getElementById('historyList').innerHTML = '<p class="empty-msg">History cleared.</p>';
+  showToast('History cleared.', 'info');
+}
+
+// ────────────────────────────────────────
+//  SAVE / LOAD SNAPSHOT
+// ────────────────────────────────────────
+function saveSnapshot() {
+  var data = {};
+  for (var p = 1; p <= 5; p++) {
+    for (var r = 1; r <= 3; r++) {
+      ['a','m','n'].forEach(function(pre) {
+        var id = pre + p + r;
+        data[id] = document.getElementById(id).value;
+      });
+    }
+    data['p' + p] = document.getElementById('p' + p).value;
+  }
+  ['av11','av12','av13','resourceA','resourceB','resourceC'].forEach(function(id) {
+    data[id] = document.getElementById(id).value;
+  });
+  localStorage.setItem('ba_snapshot', JSON.stringify(data));
+  document.getElementById('loadBtn').disabled = false;
+  showToast('State saved!', 'success');
+}
+
+function loadSnapshot() {
+  var raw = localStorage.getItem('ba_snapshot');
+  if (!raw) { showToast('No saved state found.', 'error'); return; }
+  try {
+    var data = JSON.parse(raw);
+    Object.keys(data).forEach(function(id) {
+      var el = document.getElementById(id);
+      if (el) el.value = data[id];
+    });
+    for (var p = 1; p <= 5; p++) liveNeed(p);
+    liveAvailable();
+    showToast('State loaded!', 'success');
+  } catch(e) {
+    showToast('Failed to load state.', 'error');
+  }
+}
+
+// ────────────────────────────────────────
+//  DARK / LIGHT MODE
+// ────────────────────────────────────────
+var _darkMode = true;
+
+function toggleDarkMode() {
+  _darkMode = !_darkMode;
+  document.body.classList.toggle('light-mode', !_darkMode);
+  var btn = document.getElementById('themeBtn');
+  btn.innerHTML = _darkMode
+    ? '<i class="bi bi-moon-stars"></i>'
+    : '<i class="bi bi-sun"></i>';
+  showToast(_darkMode ? 'Dark mode' : 'Light mode', 'info');
+}
+
+// ────────────────────────────────────────
+//  KEYBOARD SHORTCUTS
+//  Ctrl/Cmd+Enter = Run  |  Escape = close modals
+// ────────────────────────────────────────
+document.addEventListener('keydown', function(e) {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+    e.preventDefault();
+    runSafetyCheckUI();
+  }
+  if (e.key === 'Escape') {
+    document.getElementById('historyModal').classList.remove('open');
+    document.getElementById('confirmModal').classList.remove('open');
+  }
+});
+</script>
+
+</body>
+</html>
